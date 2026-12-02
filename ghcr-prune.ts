@@ -135,8 +135,20 @@ function token(): string {
   return r.stdout.trim();
 }
 
+// fetch() rejects with a bare "fetch failed"; the reason (reset, DNS, timeout) sits in the cause chain.
+function reason(e: unknown): string {
+  const parts: string[] = [];
+  for (let c: any = e; c && parts.length < 5; c = c.cause) parts.push(c.code ? `${c.message} (${c.code})` : String(c.message ?? c));
+  return parts.join(": ");
+}
+
 async function call(url: string, init: RequestInit = {}): Promise<Response> {
-  const res = await fetch(url, init);
+  let res: Response;
+  try {
+    res = await fetch(url, init);
+  } catch (e) {
+    throw new Error(`${init.method ?? "GET"} ${url} → ${reason(e)}`, { cause: e });
+  }
   if (!res.ok) throw new Error(`${init.method ?? "GET"} ${url} → ${res.status} ${await res.text()}`);
   return res;
 }

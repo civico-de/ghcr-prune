@@ -94,7 +94,7 @@ describe("run against a mocked GitHub", () => {
     { id: 4, name: dg("4"), updated_at: "2026-10-01T00:00:00Z", metadata: { container: { tags: ["old"] } } },
     { id: 5, name: dg("5"), updated_at: "2026-10-01T00:00:00Z", metadata: { container: { tags: [] } } },
   ];
-  const mock = (failManifest = false) => {
+  const mock = (failManifest: boolean | "network" = false) => {
     const deletes: string[] = [];
     globalThis.fetch = (async (input: string | URL, init?: RequestInit) => {
       const u = String(input);
@@ -103,6 +103,9 @@ describe("run against a mocked GitHub", () => {
       if (u.includes("/packages/container/app/versions")) return json(raw);
       if (u.startsWith("https://ghcr.io/token")) return json({ token: "t" });
       if (u.includes("/manifests/")) {
+        if (failManifest === "network") {
+          throw new TypeError("fetch failed", { cause: Object.assign(new Error("read ECONNRESET"), { code: "ECONNRESET" }) });
+        }
         if (failManifest) return json({ errors: [] }, 500);
         return json(u.endsWith(dg("1")) ? { manifests: [{ digest: dg("2") }, { digest: dg("3") }] } : {});
       }
@@ -136,6 +139,12 @@ describe("run against a mocked GitHub", () => {
   test("an unreadable manifest aborts before any delete", async () => {
     const deletes = mock(true);
     await assert.rejects(quiet(() => run([...args, "--apply", "--max-delete", "9"], () => "")), /→ 500/);
+    assert.deepEqual(deletes, []);
+  });
+  test("a network failure names the request and its cause, before any delete", async () => {
+    const deletes = mock("network");
+    await assert.rejects(quiet(() => run([...args, "--apply", "--max-delete", "9"], () => "")),
+      /^Error: GET https:\/\/ghcr\.io\/v2\/o\/app\/manifests\/sha256:\w+ → fetch failed: read ECONNRESET \(ECONNRESET\)$/);
     assert.deepEqual(deletes, []);
   });
 });
