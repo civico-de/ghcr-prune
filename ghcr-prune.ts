@@ -175,11 +175,12 @@ export async function run(argv: string[], read: (f: string) => string) {
     type Raw = { id: number; name: string; updated_at: string; metadata: { container: { tags: string[] } } };
     const raw = await paged<Raw>(`/orgs/${args.org}/packages/container/${enc}/versions`);
     const versions = raw.map((v) => ({ id: v.id, digest: v.name, updated: v.updated_at, tags: v.metadata.container.tags }));
-    const scope = encodeURIComponent(`repository:${args.org}/${pkg}:pull`);
+    const repo = `${args.org.toLowerCase()}/${pkg}`;
+    const scope = encodeURIComponent(`repository:${repo}:pull`);
     const basic = Buffer.from(`token:${tok}`).toString("base64");
     const reg = ((await (await call(`https://ghcr.io/token?service=ghcr.io&scope=${scope}`, { headers: { Authorization: `Basic ${basic}` } })).json()) as { token: string }).token;
     const childrenOf = async (digest: string) => {
-      const m = (await (await call(`https://ghcr.io/v2/${args.org}/${pkg}/manifests/${digest}`, { headers: { Authorization: `Bearer ${reg}`, Accept: MANIFESTS.join(", ") } })).json()) as Index;
+      const m = (await (await call(`https://ghcr.io/v2/${repo}/manifests/${digest}`, { headers: { Authorization: `Bearer ${reg}`, Accept: MANIFESTS.join(", ") } })).json()) as Index;
       return childDigests(m);
     };
     plans.push({ pkg, decisions: decide(versions, await close(roots(pkg, versions, args.rules), childrenOf)) });

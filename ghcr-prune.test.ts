@@ -74,6 +74,8 @@ describe("childDigests", () => {
 describe("parse", () => {
   const base = ["--org", "o", "--package", "app", "--keep-newest", "3", "--min-age-days", "2"];
   const read = (f: string) => (f === "pins" ? `app@${dg("a")}` : "no digests here");
+  test("accepts a tag expression starting with a dash from the action", () =>
+    assert.ok(parse([...base, "--keep-tag=-stable$"], read).rules.keepTags[0].test("v1-stable")));
   test("a dry run needs no --max-delete", () => assert.equal(parse(base, read, now).maxDelete, Number.POSITIVE_INFINITY));
   test("lists every missing mandatory flag", () =>
     assert.throws(() => parse(["--apply"], read), /missing --org, --package, --keep-newest, --min-age-days, --max-delete/));
@@ -101,8 +103,12 @@ describe("run against a mocked GitHub", () => {
       const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status });
       if (init?.method === "DELETE") { deletes.push(u.split("/").pop() as string); return new Response(null, { status: 204 }); }
       if (u.includes("/packages/container/app/versions")) return json(raw);
-      if (u.startsWith("https://ghcr.io/token")) return json({ token: "t" });
+      if (u.startsWith("https://ghcr.io/token")) {
+        assert.equal(new URL(u).searchParams.get("scope"), "repository:o/app:pull");
+        return json({ token: "t" });
+      }
       if (u.includes("/manifests/")) {
+        assert.ok(u.startsWith("https://ghcr.io/v2/o/app/manifests/"));
         if (failManifest === "network") {
           throw new TypeError("fetch failed", { cause: Object.assign(new Error("read ECONNRESET"), { code: "ECONNRESET" }) });
         }
@@ -121,7 +127,7 @@ describe("run against a mocked GitHub", () => {
     try { await f(); } finally { [console.log, console.error] = [log, err]; }
     return out.map((l) => JSON.parse(l));
   };
-  const args = ["--org", "o", "--package", "app", "--keep-newest", "1", "--min-age-days", "0"];
+  const args = ["--org", "O", "--package", "app", "--keep-newest", "1", "--min-age-days", "0"];
   process.env.GITHUB_TOKEN = "x";
 
   test("a dry run deletes nothing and reports what it would delete", async () => {

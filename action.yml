@@ -51,11 +51,11 @@ runs:
         IN_MAX_DELETE: ${{ inputs.max-delete }}
       run: |
         set -euo pipefail
-        args=(--org "$IN_ORG" --keep-newest "$IN_KEEP_NEWEST" --min-age-days "$IN_MIN_AGE")
-        while IFS= read -r p; do [ -n "$p" ] && args+=(--package "$p"); done <<< "$IN_PACKAGES"
-        while IFS= read -r t; do [ -n "$t" ] && args+=(--keep-tag "$t"); done <<< "$IN_KEEP_TAGS"
-        while IFS= read -r f; do [ -n "$f" ] && args+=(--keep-refs "$f"); done <<< "$IN_KEEP_REFS"
-        if [ "$IN_APPLY" = "true" ]; then args+=(--apply --max-delete "$IN_MAX_DELETE"); fi
+        args=(--org="$IN_ORG" --keep-newest="$IN_KEEP_NEWEST" --min-age-days="$IN_MIN_AGE")
+        while IFS= read -r p; do [ -n "$p" ] && args+=(--package="$p"); done <<< "$IN_PACKAGES"
+        while IFS= read -r t; do [ -n "$t" ] && args+=(--keep-tag="$t"); done <<< "$IN_KEEP_TAGS"
+        while IFS= read -r f; do [ -n "$f" ] && args+=(--keep-refs="$f"); done <<< "$IN_KEEP_REFS"
+        if [ "$IN_APPLY" = "true" ]; then args+=(--apply --max-delete="$IN_MAX_DELETE"); fi
         out="$RUNNER_TEMP/ghcr-prune.jsonl"
         rc=0
         node "$GITHUB_ACTION_PATH/ghcr-prune.ts" "${args[@]}" > "$out" 2> "$RUNNER_TEMP/ghcr-prune.txt" || rc=$?
